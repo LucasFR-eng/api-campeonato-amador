@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: varzea-api
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/varzea}
+    username: ${DB_USERNAME:varzea}
+    password: ${DB_PASSWORD:varzea}
+
+  jpa:
+    # O esquema é criado pelas migrations do Flyway (src/main/resources/db/migration).
+    # O Hibernate só confere se as entidades batem com as tabelas.
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+  flyway:
+    enabled: true
+
+  data:
+    web:
+      pageable:
+        default-page-size: 10
+        max-page-size: 100
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-stacktrace: never
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

@@ -5,9 +5,9 @@ Projeto Final de Back-end (API REST), SATC, 2026/2.
 API REST para organizar campeonatos amadores de futebol: inscrição de times,
 elenco de jogadores, tabela de partidas e resultados.
 
-> **Status:** E1 (19/11). Este README traz tema, equipe, problema, domínio e o
-> UML inicial. As próximas entregas vão acrescentar o código, as instruções de
-> execução e a documentação completa.
+> **Status:** E2 em andamento. Base do projeto Spring Boot pronta (estrutura
+> em camadas, tratamento de erros, paginação e Swagger); os CRUDs das
+> entidades entram a seguir.
 
 ---
 
@@ -208,6 +208,63 @@ Toda listagem (`GET` sem id) terá paginação (`page`, `size`) e ordenação
 - `GET /jogadores?timeId=3&posicao=ATACANTE&sort=nome,asc`
 - `GET /partidas?campeonatoId=1&rodada=2&status=FINALIZADA`
 - `GET /campeonatos?status=INSCRICOES_ABERTAS&modalidade=SOCIETY&page=0&size=10`
+
+## Como executar
+
+Pré-requisitos: JDK 21 e Docker (para o PostgreSQL). Não precisa instalar o
+Maven: o projeto usa o Maven Wrapper (`mvnw`).
+
+```bash
+# 1. Sobe o PostgreSQL (banco varzea, usuário varzea, senha varzea)
+docker compose up -d
+
+# 2. Roda a API em http://localhost:8080
+./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
+
+# Testes
+./mvnw test
+```
+
+A documentação interativa fica em `http://localhost:8080/swagger-ui.html`.
+Para usar outro banco, defina `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`.
+
+### Estrutura do código
+
+```
+src/main/java/br/edu/satc/varzea
+├── config/       OpenAPI e serialização da paginação
+├── controller/   endpoints REST (sem regra de negócio)
+├── dto/          records de entrada (XxxRequest) e saída (XxxResponse)
+├── entity/       entidades JPA e enums
+├── exception/    exceções da aplicação + GlobalExceptionHandler
+├── repository/   interfaces Spring Data JPA
+└── service/      regras de negócio
+src/main/resources/db/migration   migrations do Flyway (V1__..., V2__...)
+```
+
+### Padrão de erros
+
+Toda resposta de erro tem o mesmo formato:
+
+```json
+{
+  "timestamp": "2026-11-26T19:00:00-03:00",
+  "status": 404,
+  "erro": "Not Found",
+  "mensagem": "Time com id 7 não encontrado(a).",
+  "caminho": "/times/7"
+}
+```
+
+Nos services, lance a exceção que corresponde ao caso:
+
+| Exceção | Status | Quando usar |
+|---|---|---|
+| `RecursoNaoEncontradoException` | 404 | id que não existe |
+| `ConflitoException` | 409 | duplicata (nome de time, CPF), exclusão bloqueada |
+| `RegraNegocioException` | 422 | regra do campeonato violada (inscrições fechadas, mandante = visitante) |
+
+Erros de validação (`@Valid`) retornam 400 com a lista `campos`.
 
 ## Entregas
 

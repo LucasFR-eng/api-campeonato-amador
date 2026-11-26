@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: varzea-postgres
+    environment:
+      POSTGRES_DB: ${DB_NAME:-varzea}
+      POSTGRES_USER: ${DB_USERNAME:-varzea}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-varzea}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - varzea-data:/var/lib/postgresql/data
+
+volumes:
+  varzea-data:
