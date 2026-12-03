@@ -5,11 +5,13 @@ import br.edu.satc.varzea.dto.PartidaResponse;
 import br.edu.satc.varzea.dto.PlacarRequest;
 import br.edu.satc.varzea.entity.Campeonato;
 import br.edu.satc.varzea.entity.Partida;
+import br.edu.satc.varzea.entity.StatusInscricao;
 import br.edu.satc.varzea.entity.StatusPartida;
 import br.edu.satc.varzea.entity.Time;
 import br.edu.satc.varzea.exception.ConflitoException;
 import br.edu.satc.varzea.exception.RecursoNaoEncontradoException;
 import br.edu.satc.varzea.exception.RegraNegocioException;
+import br.edu.satc.varzea.repository.InscricaoRepository;
 import br.edu.satc.varzea.repository.PartidaRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,12 +28,14 @@ public class PartidaService {
     private final PartidaRepository partidaRepository;
     private final CampeonatoService campeonatoService;
     private final TimeService timeService;
+    private final InscricaoRepository inscricaoRepository;
 
     public PartidaService(PartidaRepository partidaRepository, CampeonatoService campeonatoService,
-                          TimeService timeService) {
+                          TimeService timeService, InscricaoRepository inscricaoRepository) {
         this.partidaRepository = partidaRepository;
         this.campeonatoService = campeonatoService;
         this.timeService = timeService;
+        this.inscricaoRepository = inscricaoRepository;
     }
 
     @Transactional(readOnly = true)
@@ -53,7 +57,7 @@ public class PartidaService {
         Campeonato campeonato = campeonatoService.buscarEntidade(request.campeonatoId());
         Time mandante = timeService.buscarEntidade(request.mandanteId());
         Time visitante = timeService.buscarEntidade(request.visitanteId());
-        // TODO: quando a Inscrição existir, exigir que mandante e visitante estejam inscritos no campeonato (regra 4).
+        exigirInscritos(campeonato, mandante, visitante);
         Partida partida = new Partida(campeonato, mandante, visitante, request.rodada(),
                 request.dataHora(), limpar(request.local()));
         return PartidaResponse.de(partidaRepository.save(partida));
@@ -68,7 +72,7 @@ public class PartidaService {
         Campeonato campeonato = campeonatoService.buscarEntidade(request.campeonatoId());
         Time mandante = timeService.buscarEntidade(request.mandanteId());
         Time visitante = timeService.buscarEntidade(request.visitanteId());
-        // TODO: quando a Inscrição existir, exigir que mandante e visitante estejam inscritos no campeonato (regra 4).
+        exigirInscritos(campeonato, mandante, visitante);
         partida.setCampeonato(campeonato);
         partida.setMandante(mandante);
         partida.setVisitante(visitante);
@@ -124,6 +128,17 @@ public class PartidaService {
     private void validarTimesDiferentes(PartidaRequest request) {
         if (request.mandanteId().equals(request.visitanteId())) {
             throw new RegraNegocioException("O mandante tem que ser diferente do visitante.");
+        }
+    }
+
+    /** Regra 4: mandante e visitante precisam ter inscrição CONFIRMADA no campeonato da partida. */
+    private void exigirInscritos(Campeonato campeonato, Time... times) {
+        for (Time time : times) {
+            if (!inscricaoRepository.existsByCampeonatoIdAndTimeIdAndStatus(
+                    campeonato.getId(), time.getId(), StatusInscricao.CONFIRMADA)) {
+                throw new RegraNegocioException("O time '" + time.getNome()
+                        + "' não tem inscrição confirmada no campeonato '" + campeonato.getNome() + "'.");
+            }
         }
     }
 

@@ -2,6 +2,7 @@ package br.edu.satc.varzea.service;
 
 import br.edu.satc.varzea.entity.Time;
 import br.edu.satc.varzea.exception.ConflitoException;
+import br.edu.satc.varzea.repository.InscricaoRepository;
 import br.edu.satc.varzea.repository.JogadorRepository;
 import br.edu.satc.varzea.repository.PartidaRepository;
 import br.edu.satc.varzea.repository.TimeRepository;
@@ -26,6 +27,7 @@ class TimeServiceTest {
     private TimeRepository timeRepository;
     private JogadorRepository jogadorRepository;
     private PartidaRepository partidaRepository;
+    private InscricaoRepository inscricaoRepository;
     private TimeService service;
     private Time time;
 
@@ -34,7 +36,8 @@ class TimeServiceTest {
         timeRepository = Mockito.mock(TimeRepository.class);
         jogadorRepository = Mockito.mock(JogadorRepository.class);
         partidaRepository = Mockito.mock(PartidaRepository.class);
-        service = new TimeService(timeRepository, jogadorRepository, partidaRepository);
+        inscricaoRepository = Mockito.mock(InscricaoRepository.class);
+        service = new TimeService(timeRepository, jogadorRepository, partidaRepository, inscricaoRepository);
 
         time = new Time("Unidos da Vila", "Criciúma", "Ana", null, null);
         when(timeRepository.findById(1L)).thenReturn(Optional.of(time));
@@ -73,5 +76,15 @@ class TimeServiceTest {
         service.excluir(1L);
 
         verify(timeRepository).delete(time);
+    }
+
+    @Test
+    void excluirTimeComInscricoesLanca409() {
+        when(inscricaoRepository.existsByTimeId(1L)).thenReturn(true);
+
+        ConflitoException ex = assertThrows(ConflitoException.class, () -> service.excluir(1L));
+
+        assertTrue(ex.getMessage().contains("inscrito"));
+        verify(timeRepository, never()).delete(any(Time.class));
     }
 }
