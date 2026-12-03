@@ -9,6 +9,7 @@ import br.edu.satc.varzea.exception.ConflitoException;
 import br.edu.satc.varzea.exception.RecursoNaoEncontradoException;
 import br.edu.satc.varzea.exception.RegraNegocioException;
 import br.edu.satc.varzea.repository.CampeonatoRepository;
+import br.edu.satc.varzea.repository.PartidaRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -29,12 +30,14 @@ import static org.mockito.Mockito.when;
 class CampeonatoServiceTest {
 
     private CampeonatoRepository repository;
+    private PartidaRepository partidaRepository;
     private CampeonatoService service;
 
     @BeforeEach
     void setUp() {
         repository = Mockito.mock(CampeonatoRepository.class);
-        service = new CampeonatoService(repository);
+        partidaRepository = Mockito.mock(PartidaRepository.class);
+        service = new CampeonatoService(repository, partidaRepository);
     }
 
     private CampeonatoRequest request(LocalDate inicio, LocalDate fim, StatusCampeonato status) {
@@ -96,5 +99,28 @@ class CampeonatoServiceTest {
         when(repository.findById(99L)).thenReturn(Optional.empty());
 
         assertThrows(RecursoNaoEncontradoException.class, () -> service.buscar(99L));
+    }
+
+    @Test
+    void excluirCampeonatoComPartidasLanca409() {
+        Campeonato existente = new Campeonato("Copa da Várzea", Modalidade.CAMPO, 2026,
+                LocalDate.of(2026, 3, 1), null, 8, StatusCampeonato.EM_ANDAMENTO);
+        when(repository.findById(1L)).thenReturn(Optional.of(existente));
+        when(partidaRepository.existsByCampeonatoId(1L)).thenReturn(true);
+
+        assertThrows(ConflitoException.class, () -> service.excluir(1L));
+        verify(repository, never()).delete(any(Campeonato.class));
+    }
+
+    @Test
+    void excluirCampeonatoSemPartidasRemove() {
+        Campeonato existente = new Campeonato("Copa da Várzea", Modalidade.CAMPO, 2026,
+                LocalDate.of(2026, 3, 1), null, 8, StatusCampeonato.INSCRICOES_ABERTAS);
+        when(repository.findById(1L)).thenReturn(Optional.of(existente));
+        when(partidaRepository.existsByCampeonatoId(1L)).thenReturn(false);
+
+        service.excluir(1L);
+
+        verify(repository).delete(existente);
     }
 }
