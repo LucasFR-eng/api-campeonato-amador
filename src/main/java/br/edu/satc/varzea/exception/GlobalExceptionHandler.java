@@ -47,6 +47,11 @@ public class GlobalExceptionHandler {
 
     // ---- Erros de entrada (400) ----
 
+    @ExceptionHandler(RequisicaoInvalidaException.class)
+    public ResponseEntity<ApiErro> requisicaoInvalida(RequisicaoInvalidaException ex, HttpServletRequest req) {
+        return responder(HttpStatus.BAD_REQUEST, ex.getMessage(), req, null);
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiErro> validacao(MethodArgumentNotValidException ex, HttpServletRequest req) {
         List<ApiErro.CampoInvalido> campos = ex.getBindingResult().getFieldErrors().stream()

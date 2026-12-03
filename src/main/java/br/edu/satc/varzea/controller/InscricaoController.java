@@ -4,8 +4,10 @@ import br.edu.satc.varzea.dto.InscricaoRequest;
 import br.edu.satc.varzea.dto.InscricaoResponse;
 import br.edu.satc.varzea.dto.InscricaoStatusRequest;
 import br.edu.satc.varzea.entity.StatusInscricao;
+import br.edu.satc.varzea.service.IdempotenciaInscricaoService;
 import br.edu.satc.varzea.service.InscricaoService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -29,10 +32,15 @@ import java.net.URI;
 @Tag(name = "Inscrições")
 public class InscricaoController {
 
-    private final InscricaoService inscricaoService;
+    static final String CABECALHO_IDEMPOTENCIA = "Idempotency-Key";
+    static final String CABECALHO_REPETIDA = "Idempotent-Replayed";
 
-    public InscricaoController(InscricaoService inscricaoService) {
+    private final InscricaoService inscricaoService;
+    private final IdempotenciaInscricaoService idempotenciaService;
+
+    public InscricaoController(InscricaoService inscricaoService, IdempotenciaInscricaoService idempotenciaService) {
         this.inscricaoService = inscricaoService;
+        this.idempotenciaService = idempotenciaService;
     }
 
     @GetMapping("/campeonatos/{campeonatoId}/inscricoes")
@@ -44,13 +52,30 @@ public class InscricaoController {
     }
 
     @PostMapping("/campeonatos/{campeonatoId}/inscricoes")
-    @Operation(summary = "Inscreve um time no campeonato (só com INSCRICOES_ABERTAS e até maxTimes)")
-    public ResponseEntity<InscricaoResponse> inscrever(@PathVariable Long campeonatoId,
-                                                       @Valid @RequestBody InscricaoRequest request) {
-        InscricaoResponse criada = inscricaoService.inscrever(campeonatoId, request);
+    @Operation(summary = "Inscreve um time no campeonato (só com INSCRICOES_ABERTAS e até maxTimes)",
+            description = "Com o cabeçalho Idempotency-Key, reenviar a mesma inscrição devolve a mesma resposta "
+                    + "(com Idempotent-Replayed: true) sem criar outro registro; a mesma chave com outro conteúdo "
+                    + "retorna 409.")
+    public ResponseEntity<InscricaoResponse> inscrever(
+            @PathVariable Long campeonatoId,
+            @Parameter(description = "Chave única do pedido (até 100 caracteres), ex.: um UUID gerado pelo cliente")
+            @RequestHeader(value = CABECALHO_IDEMPOTENCIA, required = false) String chave,
+            @Valid @RequestBody InscricaoRequest request) {
+        if (chave == null) {
+            return criada(inscricaoService.inscrever(campeonatoId, request), false);
+        }
+        IdempotenciaInscricaoService.Resultado resultado = idempotenciaService.inscrever(chave, campeonatoId, request);
+        return criada(resultado.resposta(), resultado.repetida());
+    }
+
+    private ResponseEntity<InscricaoResponse> criada(InscricaoResponse inscricao, boolean repetida) {
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
-                .path("/inscricoes/{id}").buildAndExpand(criada.id()).toUri();
-        return ResponseEntity.created(location).body(criada);
+                .path("/inscricoes/{id}").buildAndExpand(inscricao.id()).toUri();
+        ResponseEntity.BodyBuilder resposta = ResponseEntity.created(location);
+        if (repetida) {
+            resposta.header(CABECALHO_REPETIDA, "true");
+        }
+        return resposta.body(inscricao);
     }
 
     @GetMapping("/inscricoes/{id}")

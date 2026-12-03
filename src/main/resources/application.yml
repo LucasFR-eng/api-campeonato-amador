@@ -23,6 +23,11 @@ spring:
         default-page-size: 10
         max-page-size: 100
 
+varzea:
+  idempotencia:
+    # Por quanto tempo uma Idempotency-Key vale (formato ISO-8601: PT24H = 24 horas). Carta-desafio, issue #1.
+    ttl: ${IDEMPOTENCIA_TTL:PT24H}
+
 server:
   port: ${PORT:8080}
   error:
