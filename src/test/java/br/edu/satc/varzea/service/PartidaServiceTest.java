@@ -7,11 +7,13 @@ import br.edu.satc.varzea.entity.Campeonato;
 import br.edu.satc.varzea.entity.Modalidade;
 import br.edu.satc.varzea.entity.Partida;
 import br.edu.satc.varzea.entity.StatusCampeonato;
+import br.edu.satc.varzea.entity.StatusInscricao;
 import br.edu.satc.varzea.entity.StatusPartida;
 import br.edu.satc.varzea.entity.Time;
 import br.edu.satc.varzea.exception.ConflitoException;
 import br.edu.satc.varzea.exception.RecursoNaoEncontradoException;
 import br.edu.satc.varzea.exception.RegraNegocioException;
+import br.edu.satc.varzea.repository.InscricaoRepository;
 import br.edu.satc.varzea.repository.PartidaRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,6 +42,7 @@ class PartidaServiceTest {
     private PartidaRepository repository;
     private CampeonatoService campeonatoService;
     private TimeService timeService;
+    private InscricaoRepository inscricaoRepository;
     private PartidaService service;
 
     private Campeonato campeonato;
@@ -51,7 +54,8 @@ class PartidaServiceTest {
         repository = Mockito.mock(PartidaRepository.class);
         campeonatoService = Mockito.mock(CampeonatoService.class);
         timeService = Mockito.mock(TimeService.class);
-        service = new PartidaService(repository, campeonatoService, timeService);
+        inscricaoRepository = Mockito.mock(InscricaoRepository.class);
+        service = new PartidaService(repository, campeonatoService, timeService, inscricaoRepository);
 
         campeonato = comId(new Campeonato("Copa da Várzea", Modalidade.CAMPO, 2026,
                 LocalDate.of(2026, 3, 1), null, 8, StatusCampeonato.EM_ANDAMENTO), 1L);
@@ -62,6 +66,11 @@ class PartidaServiceTest {
         when(timeService.buscarEntidade(10L)).thenReturn(mandante);
         when(timeService.buscarEntidade(20L)).thenReturn(visitante);
         when(repository.save(any(Partida.class))).thenAnswer(inv -> inv.getArgument(0));
+        // Por padrão os dois times estão com inscrição CONFIRMADA no campeonato (regra 4).
+        when(inscricaoRepository.existsByCampeonatoIdAndTimeIdAndStatus(1L, 10L, StatusInscricao.CONFIRMADA))
+                .thenReturn(true);
+        when(inscricaoRepository.existsByCampeonatoIdAndTimeIdAndStatus(1L, 20L, StatusInscricao.CONFIRMADA))
+                .thenReturn(true);
     }
 
     /** As entidades não têm setId; o id é gerado pelo banco. No teste, preenchemos por reflexão. */
@@ -208,5 +217,26 @@ class PartidaServiceTest {
         when(repository.findById(99L)).thenReturn(Optional.empty());
 
         assertThrows(RecursoNaoEncontradoException.class, () -> service.buscar(99L));
+    }
+
+    @Test
+    void criarComVisitanteSemInscricaoConfirmadaLanca422() {
+        when(inscricaoRepository.existsByCampeonatoIdAndTimeIdAndStatus(1L, 20L, StatusInscricao.CONFIRMADA))
+                .thenReturn(false);
+
+        RegraNegocioException ex = assertThrows(RegraNegocioException.class, () -> service.criar(request(10L, 20L)));
+
+        assertEquals("O time 'Juventude do Bairro' não tem inscrição confirmada no campeonato 'Copa da Várzea'.",
+                ex.getMessage());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void atualizarComMandanteSemInscricaoConfirmadaLanca422() {
+        partidaCom(StatusPartida.AGENDADA);
+        when(inscricaoRepository.existsByCampeonatoIdAndTimeIdAndStatus(1L, 10L, StatusInscricao.CONFIRMADA))
+                .thenReturn(false);
+
+        assertThrows(RegraNegocioException.class, () -> service.atualizar(5L, request(10L, 20L)));
     }
 }

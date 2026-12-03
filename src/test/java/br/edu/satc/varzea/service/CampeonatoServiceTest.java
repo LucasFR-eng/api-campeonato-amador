@@ -5,10 +5,12 @@ import br.edu.satc.varzea.dto.CampeonatoResponse;
 import br.edu.satc.varzea.entity.Campeonato;
 import br.edu.satc.varzea.entity.Modalidade;
 import br.edu.satc.varzea.entity.StatusCampeonato;
+import br.edu.satc.varzea.entity.StatusInscricao;
 import br.edu.satc.varzea.exception.ConflitoException;
 import br.edu.satc.varzea.exception.RecursoNaoEncontradoException;
 import br.edu.satc.varzea.exception.RegraNegocioException;
 import br.edu.satc.varzea.repository.CampeonatoRepository;
+import br.edu.satc.varzea.repository.InscricaoRepository;
 import br.edu.satc.varzea.repository.PartidaRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,13 +33,15 @@ class CampeonatoServiceTest {
 
     private CampeonatoRepository repository;
     private PartidaRepository partidaRepository;
+    private InscricaoRepository inscricaoRepository;
     private CampeonatoService service;
 
     @BeforeEach
     void setUp() {
         repository = Mockito.mock(CampeonatoRepository.class);
         partidaRepository = Mockito.mock(PartidaRepository.class);
-        service = new CampeonatoService(repository, partidaRepository);
+        inscricaoRepository = Mockito.mock(InscricaoRepository.class);
+        service = new CampeonatoService(repository, partidaRepository, inscricaoRepository);
     }
 
     private CampeonatoRequest request(LocalDate inicio, LocalDate fim, StatusCampeonato status) {
@@ -122,5 +126,29 @@ class CampeonatoServiceTest {
         service.excluir(1L);
 
         verify(repository).delete(existente);
+    }
+
+    @Test
+    void excluirCampeonatoComInscricoesLanca409() {
+        Campeonato existente = new Campeonato("Copa da Várzea", Modalidade.CAMPO, 2026,
+                LocalDate.of(2026, 3, 1), null, 8, StatusCampeonato.INSCRICOES_ABERTAS);
+        when(repository.findById(1L)).thenReturn(Optional.of(existente));
+        when(inscricaoRepository.existsByCampeonatoId(1L)).thenReturn(true);
+
+        assertThrows(ConflitoException.class, () -> service.excluir(1L));
+        verify(repository, never()).delete(any(Campeonato.class));
+    }
+
+    @Test
+    void atualizarComMaxTimesMenorQueInscritosLanca422() {
+        Campeonato existente = new Campeonato("Copa da Várzea", Modalidade.CAMPO, 2026,
+                LocalDate.of(2026, 3, 1), null, 8, StatusCampeonato.INSCRICOES_ABERTAS);
+        when(repository.findById(1L)).thenReturn(Optional.of(existente));
+        when(inscricaoRepository.countByCampeonatoIdAndStatusNot(1L, StatusInscricao.CANCELADA)).thenReturn(5L);
+        CampeonatoRequest req = new CampeonatoRequest("Copa da Várzea", Modalidade.CAMPO, 2026,
+                LocalDate.of(2026, 3, 1), null, 4, null);
+
+        assertThrows(RegraNegocioException.class, () -> service.atualizar(1L, req));
+        assertEquals(8, existente.getMaxTimes());
     }
 }

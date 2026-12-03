@@ -5,6 +5,7 @@ import br.edu.satc.varzea.dto.TimeResponse;
 import br.edu.satc.varzea.entity.Time;
 import br.edu.satc.varzea.exception.ConflitoException;
 import br.edu.satc.varzea.exception.RecursoNaoEncontradoException;
+import br.edu.satc.varzea.repository.InscricaoRepository;
 import br.edu.satc.varzea.repository.JogadorRepository;
 import br.edu.satc.varzea.repository.PartidaRepository;
 import br.edu.satc.varzea.repository.TimeRepository;
@@ -22,12 +23,14 @@ public class TimeService {
     private final TimeRepository timeRepository;
     private final JogadorRepository jogadorRepository;
     private final PartidaRepository partidaRepository;
+    private final InscricaoRepository inscricaoRepository;
 
     public TimeService(TimeRepository timeRepository, JogadorRepository jogadorRepository,
-                       PartidaRepository partidaRepository) {
+                       PartidaRepository partidaRepository, InscricaoRepository inscricaoRepository) {
         this.timeRepository = timeRepository;
         this.jogadorRepository = jogadorRepository;
         this.partidaRepository = partidaRepository;
+        this.inscricaoRepository = inscricaoRepository;
     }
 
     @Transactional(readOnly = true)
@@ -75,6 +78,10 @@ public class TimeService {
         if (partidaRepository.existsByMandanteIdOrVisitanteId(id, id)) {
             throw new ConflitoException("O time '" + time.getNome()
                     + "' tem partidas registradas e não pode ser excluído, para não perder o histórico.");
+        }
+        if (inscricaoRepository.existsByTimeId(id)) {
+            throw new ConflitoException("O time '" + time.getNome()
+                    + "' está inscrito em campeonatos. Exclua as inscrições antes.");
         }
         if (jogadorRepository.existsByTimeId(id)) {
             throw new ConflitoException("O time '" + time.getNome()
