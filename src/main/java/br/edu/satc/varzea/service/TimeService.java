@@ -5,6 +5,7 @@ import br.edu.satc.varzea.dto.TimeResponse;
 import br.edu.satc.varzea.entity.Time;
 import br.edu.satc.varzea.exception.ConflitoException;
 import br.edu.satc.varzea.exception.RecursoNaoEncontradoException;
+import br.edu.satc.varzea.repository.JogadorRepository;
 import br.edu.satc.varzea.repository.TimeRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -18,9 +19,11 @@ import static br.edu.satc.varzea.repository.TimeRepository.nomeContem;
 public class TimeService {
 
     private final TimeRepository timeRepository;
+    private final JogadorRepository jogadorRepository;
 
-    public TimeService(TimeRepository timeRepository) {
+    public TimeService(TimeRepository timeRepository, JogadorRepository jogadorRepository) {
         this.timeRepository = timeRepository;
+        this.jogadorRepository = jogadorRepository;
     }
 
     @Transactional(readOnly = true)
@@ -63,6 +66,11 @@ public class TimeService {
     @Transactional
     public void excluir(Long id) {
         Time time = buscarEntidade(id);
+        if (jogadorRepository.existsByTimeId(id)) {
+            throw new ConflitoException("O time '" + time.getNome()
+                    + "' tem jogadores no elenco. Transfira ou exclua os jogadores antes.");
+        }
+        // TODO: quando a Partida existir, bloquear também time com partidas registradas (regra 6 do README).
         timeRepository.delete(time);
     }
 
