@@ -26,6 +26,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * Testa as regras do {@link CampeonatoService} com o repositório mockado (sem banco).
+ */
 class CampeonatoServiceTest {
 
     private CampeonatoRepository repository;

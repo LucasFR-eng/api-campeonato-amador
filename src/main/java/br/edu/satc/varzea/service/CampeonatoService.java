@@ -6,7 +6,6 @@ import br.edu.satc.varzea.entity.Campeonato;
 import br.edu.satc.varzea.entity.Modalidade;
 import br.edu.satc.varzea.entity.StatusInscricao;
 import br.edu.satc.varzea.entity.StatusCampeonato;
-import br.edu.satc.varzea.entity.StatusInscricao;
 import br.edu.satc.varzea.exception.ConflitoException;
 import br.edu.satc.varzea.exception.RecursoNaoEncontradoException;
 import br.edu.satc.varzea.exception.RegraNegocioException;
@@ -71,11 +70,6 @@ public class CampeonatoService {
         if (campeonatoRepository.existsByNomeIgnoreCaseAndTemporadaAndIdNot(nome, request.temporada(), id)) {
             throw nomeDuplicado(nome, request.temporada());
         }
-        long inscritosAtivos = inscricaoRepository.countByCampeonatoIdAndStatusNot(id, StatusInscricao.CANCELADA);
-        if (request.maxTimes() < inscritosAtivos) {
-            throw new RegraNegocioException("O limite máximo de times (" + request.maxTimes()
-                    + ") não pode ser menor que o número de times já inscritos (" + inscritosAtivos + ").");
-        }
         if (request.status() != null) {
             validarTransicao(campeonato.getStatus(), request.status());
             campeonato.setStatus(request.status());
@@ -123,6 +117,10 @@ public class CampeonatoService {
         }
     }
 
+    /**
+     * O status só anda para frente: INSCRICOES_ABERTAS → EM_ANDAMENTO → ENCERRADO.
+     * Manter o mesmo status é permitido (atualização de outros campos).
+     */
     private void validarTransicao(StatusCampeonato atual, StatusCampeonato novo) {
         if (novo.ordinal() < atual.ordinal()) {
             throw new RegraNegocioException("Não é possível voltar o status do campeonato de "
