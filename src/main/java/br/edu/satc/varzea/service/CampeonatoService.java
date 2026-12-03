@@ -5,10 +5,12 @@ import br.edu.satc.varzea.dto.CampeonatoResponse;
 import br.edu.satc.varzea.entity.Campeonato;
 import br.edu.satc.varzea.entity.Modalidade;
 import br.edu.satc.varzea.entity.StatusCampeonato;
+import br.edu.satc.varzea.entity.StatusInscricao;
 import br.edu.satc.varzea.exception.ConflitoException;
 import br.edu.satc.varzea.exception.RecursoNaoEncontradoException;
 import br.edu.satc.varzea.exception.RegraNegocioException;
 import br.edu.satc.varzea.repository.CampeonatoRepository;
+import br.edu.satc.varzea.repository.InscricaoRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -23,9 +25,11 @@ import static br.edu.satc.varzea.repository.CampeonatoRepository.nomeContem;
 public class CampeonatoService {
 
     private final CampeonatoRepository campeonatoRepository;
+    private final InscricaoRepository inscricaoRepository;
 
-    public CampeonatoService(CampeonatoRepository campeonatoRepository) {
+    public CampeonatoService(CampeonatoRepository campeonatoRepository, InscricaoRepository inscricaoRepository) {
         this.campeonatoRepository = campeonatoRepository;
+        this.inscricaoRepository = inscricaoRepository;
     }
 
     @Transactional(readOnly = true)
@@ -62,11 +66,15 @@ public class CampeonatoService {
         if (campeonatoRepository.existsByNomeIgnoreCaseAndTemporadaAndIdNot(nome, request.temporada(), id)) {
             throw nomeDuplicado(nome, request.temporada());
         }
+        long inscritosAtivos = inscricaoRepository.countByCampeonatoIdAndStatusNot(id, StatusInscricao.CANCELADA);
+        if (request.maxTimes() < inscritosAtivos) {
+            throw new RegraNegocioException("O limite máximo de times (" + request.maxTimes()
+                    + ") não pode ser menor que o número de times já inscritos (" + inscritosAtivos + ").");
+        }
         if (request.status() != null) {
             validarTransicao(campeonato.getStatus(), request.status());
             campeonato.setStatus(request.status());
         }
-        // TODO: quando a Inscrição existir, impedir maxTimes menor que o número de times já inscritos.
         campeonato.setNome(nome);
         campeonato.setModalidade(request.modalidade());
         campeonato.setTemporada(request.temporada());
@@ -79,7 +87,11 @@ public class CampeonatoService {
     @Transactional
     public void excluir(Long id) {
         Campeonato campeonato = buscarEntidade(id);
-        // TODO: quando Inscrição e Partida existirem, bloquear exclusão de campeonato com inscrições ou partidas.
+        if (inscricaoRepository.existsByCampeonatoId(id)) {
+            throw new ConflitoException("O campeonato '" + campeonato.getNome()
+                    + "' possui inscrições registradas. Exclua as inscrições antes.");
+        }
+        // TODO: quando Partida existir, bloquear também exclusão de campeonato com partidas.
         campeonatoRepository.delete(campeonato);
     }
 
@@ -96,10 +108,6 @@ public class CampeonatoService {
         }
     }
 
-    /**
-     * O status só anda para frente: INSCRICOES_ABERTAS → EM_ANDAMENTO → ENCERRADO.
-     * Manter o mesmo status é permitido (atualização de outros campos).
-     */
     private void validarTransicao(StatusCampeonato atual, StatusCampeonato novo) {
         if (novo.ordinal() < atual.ordinal()) {
             throw new RegraNegocioException("Não é possível voltar o status do campeonato de "

@@ -9,6 +9,7 @@ import br.edu.satc.varzea.exception.ConflitoException;
 import br.edu.satc.varzea.exception.RecursoNaoEncontradoException;
 import br.edu.satc.varzea.exception.RegraNegocioException;
 import br.edu.satc.varzea.repository.CampeonatoRepository;
+import br.edu.satc.varzea.repository.InscricaoRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -23,18 +24,17 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Testa as regras do {@link CampeonatoService} com o repositório mockado (sem banco).
- */
 class CampeonatoServiceTest {
 
     private CampeonatoRepository repository;
+    private InscricaoRepository inscricaoRepository;
     private CampeonatoService service;
 
     @BeforeEach
     void setUp() {
         repository = Mockito.mock(CampeonatoRepository.class);
-        service = new CampeonatoService(repository);
+        inscricaoRepository = Mockito.mock(InscricaoRepository.class);
+        service = new CampeonatoService(repository, inscricaoRepository);
     }
 
     private CampeonatoRequest request(LocalDate inicio, LocalDate fim, StatusCampeonato status) {
