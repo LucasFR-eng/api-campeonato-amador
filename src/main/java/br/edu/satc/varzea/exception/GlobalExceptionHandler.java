@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -63,6 +64,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErro> tipoInvalido(MethodArgumentTypeMismatchException ex, HttpServletRequest req) {
         String mensagem = "Valor '" + ex.getValue() + "' inválido para o parâmetro '" + ex.getName() + "'.";
         return responder(HttpStatus.BAD_REQUEST, mensagem, req, null);
+    }
+
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ResponseEntity<ApiErro> ordenacaoInvalida(PropertyReferenceException ex, HttpServletRequest req) {
+        return responder(HttpStatus.BAD_REQUEST, "Campo de ordenação inválido: '" + ex.getPropertyName() + "'.", req, null);
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
