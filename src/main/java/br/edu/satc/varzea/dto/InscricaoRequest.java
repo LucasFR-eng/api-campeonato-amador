@@ -1,14 +1,9 @@
 package br.edu.satc.varzea.dto;
 
-import br.edu.satc.varzea.entity.StatusInscricao;
 import jakarta.validation.constraints.NotNull;
 
-/**
- * Dados de entrada para inscrever um time no campeonato.
- * {@code status} é opcional: se omitido na criação, assume CONFIRMADA.
- */
+/** Pedido de inscrição de um time; o campeonato vem na rota {@code POST /campeonatos/{id}/inscricoes}. */
 public record InscricaoRequest(
-        @NotNull Long timeId,
-        StatusInscricao status
+        @NotNull Long timeId
 ) {
 }

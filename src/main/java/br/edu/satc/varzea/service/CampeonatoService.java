@@ -4,6 +4,7 @@ import br.edu.satc.varzea.dto.CampeonatoRequest;
 import br.edu.satc.varzea.dto.CampeonatoResponse;
 import br.edu.satc.varzea.entity.Campeonato;
 import br.edu.satc.varzea.entity.Modalidade;
+import br.edu.satc.varzea.entity.StatusInscricao;
 import br.edu.satc.varzea.entity.StatusCampeonato;
 import br.edu.satc.varzea.entity.StatusInscricao;
 import br.edu.satc.varzea.exception.ConflitoException;
@@ -11,6 +12,7 @@ import br.edu.satc.varzea.exception.RecursoNaoEncontradoException;
 import br.edu.satc.varzea.exception.RegraNegocioException;
 import br.edu.satc.varzea.repository.CampeonatoRepository;
 import br.edu.satc.varzea.repository.InscricaoRepository;
+import br.edu.satc.varzea.repository.PartidaRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -25,10 +27,13 @@ import static br.edu.satc.varzea.repository.CampeonatoRepository.nomeContem;
 public class CampeonatoService {
 
     private final CampeonatoRepository campeonatoRepository;
+    private final PartidaRepository partidaRepository;
     private final InscricaoRepository inscricaoRepository;
 
-    public CampeonatoService(CampeonatoRepository campeonatoRepository, InscricaoRepository inscricaoRepository) {
+    public CampeonatoService(CampeonatoRepository campeonatoRepository, PartidaRepository partidaRepository,
+                             InscricaoRepository inscricaoRepository) {
         this.campeonatoRepository = campeonatoRepository;
+        this.partidaRepository = partidaRepository;
         this.inscricaoRepository = inscricaoRepository;
     }
 
@@ -75,6 +80,11 @@ public class CampeonatoService {
             validarTransicao(campeonato.getStatus(), request.status());
             campeonato.setStatus(request.status());
         }
+        long inscritos = inscricaoRepository.countByCampeonatoIdAndStatusNot(id, StatusInscricao.CANCELADA);
+        if (request.maxTimes() < inscritos) {
+            throw new RegraNegocioException("O campeonato já tem " + inscritos
+                    + " times inscritos; maxTimes não pode ser menor que isso.");
+        }
         campeonato.setNome(nome);
         campeonato.setModalidade(request.modalidade());
         campeonato.setTemporada(request.temporada());
@@ -87,11 +97,16 @@ public class CampeonatoService {
     @Transactional
     public void excluir(Long id) {
         Campeonato campeonato = buscarEntidade(id);
+        // Campeonato com partidas não é excluído, para não perder o histórico de jogos e resultados.
+        // Usa os repositories (e não PartidaService/InscricaoService) porque esses services já dependem deste.
+        if (partidaRepository.existsByCampeonatoId(id)) {
+            throw new ConflitoException("O campeonato '" + campeonato.getNome()
+                    + "' tem partidas registradas e não pode ser excluído, para não perder o histórico.");
+        }
         if (inscricaoRepository.existsByCampeonatoId(id)) {
             throw new ConflitoException("O campeonato '" + campeonato.getNome()
-                    + "' possui inscrições registradas. Exclua as inscrições antes.");
+                    + "' tem times inscritos. Exclua as inscrições antes.");
         }
-        // TODO: quando Partida existir, bloquear também exclusão de campeonato com partidas.
         campeonatoRepository.delete(campeonato);
     }
 

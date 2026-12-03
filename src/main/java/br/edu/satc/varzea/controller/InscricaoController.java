@@ -3,6 +3,7 @@ package br.edu.satc.varzea.controller;
 import br.edu.satc.varzea.dto.InscricaoRequest;
 import br.edu.satc.varzea.dto.InscricaoResponse;
 import br.edu.satc.varzea.dto.InscricaoUpdateRequest;
+import br.edu.satc.varzea.dto.InscricaoStatusRequest;
 import br.edu.satc.varzea.entity.StatusInscricao;
 import br.edu.satc.varzea.service.InscricaoService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -36,6 +37,7 @@ public class InscricaoController {
         this.inscricaoService = inscricaoService;
     }
 
+
     @GetMapping("/campeonatos/{id}/inscricoes")
     @Operation(summary = "Lista inscrições de um campeonato com paginação, ordenação e filtro por status")
     public Page<InscricaoResponse> listarPorCampeonato(
@@ -56,6 +58,23 @@ public class InscricaoController {
                 .buildAndExpand(criado.id())
                 .toUri();
         return ResponseEntity.created(location).body(criado);
+
+    @GetMapping("/campeonatos/{campeonatoId}/inscricoes")
+    @Operation(summary = "Lista as inscrições de um campeonato com paginação, ordenação e filtro por status")
+    public Page<InscricaoResponse> listar(@PathVariable Long campeonatoId,
+                                          @RequestParam(required = false) StatusInscricao status,
+                                          @ParameterObject @PageableDefault(sort = "dataInscricao") Pageable pageable) {
+        return inscricaoService.listarDoCampeonato(campeonatoId, status, pageable);
+    }
+
+    @PostMapping("/campeonatos/{campeonatoId}/inscricoes")
+    @Operation(summary = "Inscreve um time no campeonato (só com INSCRICOES_ABERTAS e até maxTimes)")
+    public ResponseEntity<InscricaoResponse> inscrever(@PathVariable Long campeonatoId,
+                                                       @Valid @RequestBody InscricaoRequest request) {
+        InscricaoResponse criada = inscricaoService.inscrever(campeonatoId, request);
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/inscricoes/{id}").buildAndExpand(criada.id()).toUri();
+        return ResponseEntity.created(location).body(criada);
     }
 
     @GetMapping("/inscricoes/{id}")
@@ -73,8 +92,17 @@ public class InscricaoController {
 
     @DeleteMapping("/inscricoes/{id}")
     @Operation(summary = "Exclui uma inscrição")
+    @Operation(summary = "Confirma ou cancela uma inscrição")
+    public InscricaoResponse atualizar(@PathVariable Long id, @Valid @RequestBody InscricaoStatusRequest request) {
+        return inscricaoService.atualizarStatus(id, request);
+    }
+
+    @DeleteMapping("/inscricoes/{id}")
+    @Operation(summary = "Exclui uma inscrição de time que ainda não jogou no campeonato")
     public ResponseEntity<Void> excluir(@PathVariable Long id) {
         inscricaoService.excluir(id);
         return ResponseEntity.noContent().build();
     }
+}
+
 }

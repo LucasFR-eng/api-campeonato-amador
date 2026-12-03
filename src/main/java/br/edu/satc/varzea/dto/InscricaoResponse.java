@@ -16,14 +16,9 @@ public record InscricaoResponse(
 ) {
 
     public static InscricaoResponse de(Inscricao inscricao) {
-        return new InscricaoResponse(
-                inscricao.getId(),
-                inscricao.getCampeonato().getId(),
-                inscricao.getCampeonato().getNome(),
-                inscricao.getTime().getId(),
-                inscricao.getTime().getNome(),
-                inscricao.getDataInscricao(),
-                inscricao.getStatus()
-        );
+        return new InscricaoResponse(inscricao.getId(),
+                inscricao.getCampeonato().getId(), inscricao.getCampeonato().getNome(),
+                inscricao.getTime().getId(), inscricao.getTime().getNome(),
+                inscricao.getDataInscricao(), inscricao.getStatus());
     }
 }

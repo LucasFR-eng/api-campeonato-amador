@@ -1,6 +1,5 @@
 package br.edu.satc.varzea.entity;
 
-import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -14,6 +13,7 @@ import jakarta.persistence.Table;
 
 import java.time.LocalDateTime;
 
+/** Participação de um time num campeonato: a tabela associativa do N:N Campeonato ↔ Time. */
 @Entity
 @Table(name = "inscricao")
 public class Inscricao {
@@ -30,21 +30,20 @@ public class Inscricao {
     @JoinColumn(name = "time_id", nullable = false)
     private Time time;
 
-    @Column(name = "data_inscricao", nullable = false)
     private LocalDateTime dataInscricao;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
     private StatusInscricao status;
 
     public Inscricao() {
     }
 
-    public Inscricao(Campeonato campeonato, Time time, LocalDateTime dataInscricao, StatusInscricao status) {
+    /** Toda inscrição nasce PENDENTE, com a data do momento do pedido. */
+    public Inscricao(Campeonato campeonato, Time time) {
         this.campeonato = campeonato;
         this.time = time;
-        this.dataInscricao = dataInscricao;
-        this.status = status;
+        this.dataInscricao = LocalDateTime.now();
+        this.status = StatusInscricao.PENDENTE;
     }
 
     public Long getId() {
@@ -55,24 +54,12 @@ public class Inscricao {
         return campeonato;
     }
 
-    public void setCampeonato(Campeonato campeonato) {
-        this.campeonato = campeonato;
-    }
-
     public Time getTime() {
         return time;
     }
 
-    public void setTime(Time time) {
-        this.time = time;
-    }
-
     public LocalDateTime getDataInscricao() {
         return dataInscricao;
-    }
-
-    public void setDataInscricao(LocalDateTime dataInscricao) {
-        this.dataInscricao = dataInscricao;
     }
 
     public StatusInscricao getStatus() {

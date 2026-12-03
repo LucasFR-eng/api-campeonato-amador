@@ -9,29 +9,27 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-import java.util.Optional;
-
 public interface InscricaoRepository extends JpaRepository<Inscricao, Long>, JpaSpecificationExecutor<Inscricao> {
 
     boolean existsByCampeonatoIdAndTimeId(Long campeonatoId, Long timeId);
 
-    boolean existsByCampeonatoIdAndTimeIdAndIdNot(Long campeonatoId, Long timeId, Long id);
+    /** Regra 4: o time tem inscrição com o status pedido (ex.: CONFIRMADA) no campeonato. */
+    boolean existsByCampeonatoIdAndTimeIdAndStatus(Long campeonatoId, Long timeId, StatusInscricao status);
 
     boolean existsByCampeonatoId(Long campeonatoId);
 
+    boolean existsByTimeId(Long timeId);
+
+    /** Vagas ocupadas: conta as inscrições que não foram canceladas (regra 3, limite maxTimes). */
     long countByCampeonatoIdAndStatusNot(Long campeonatoId, StatusInscricao status);
 
+    /** Carrega campeonato e time junto na listagem, para não fazer uma consulta por inscrição. */
     @Override
     @EntityGraph(attributePaths = {"campeonato", "time"})
     Page<Inscricao> findAll(Specification<Inscricao> spec, Pageable pageable);
 
-    @Override
-    @EntityGraph(attributePaths = {"campeonato", "time"})
-    Optional<Inscricao> findById(Long id);
-
     static Specification<Inscricao> doCampeonato(Long campeonatoId) {
-        return (root, query, cb) -> campeonatoId == null ? null
-                : cb.equal(root.get("campeonato").get("id"), campeonatoId);
+        return (root, query, cb) -> cb.equal(root.get("campeonato").get("id"), campeonatoId);
     }
 
     static Specification<Inscricao> comStatus(StatusInscricao status) {
