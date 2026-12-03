@@ -266,6 +266,56 @@ Nos services, lance a exceção que corresponde ao caso:
 
 Erros de validação (`@Valid`) retornam 400 com a lista `campos`.
 
+## Carta-desafio: idempotência na inscrição
+
+Issue [#1](https://github.com/LucasFR-eng/api-campeonato-amador/issues/1), implementada na branch
+`feature/idempotencia-inscricao`.
+
+### História de usuário
+
+> Como organizador do campeonato, quero reenviar a inscrição de um time sem correr o risco de criá-la
+> duas vezes, para que uma falha de rede ou um clique duplo não gere vaga ocupada nem retrabalho.
+
+### Critérios de aceite e como foram atendidos
+
+| Critério | Implementação |
+|---|---|
+| Mesma `Idempotency-Key` + mesmo payload → mesma resposta, sem segunda inscrição | A primeira resposta (JSON) fica guardada; o reenvio devolve a mesma resposta, com `201`, o mesmo `Location` e o cabeçalho `Idempotent-Replayed: true` |
+| Mesma chave + payload diferente → `409` sem alterar o original | O payload (campeonato da rota + `timeId`) vira um hash SHA-256; hash diferente para a mesma chave → `409 Conflict` |
+| Chave isolada por time | Unique `(chave, time_id)`: o mesmo valor de chave pode ser usado por times diferentes |
+| Chave expira | TTL configurável em `varzea.idempotencia.ttl` (variável `IDEMPOTENCIA_TTL`, padrão `PT24H`); chaves vencidas são apagadas e a chave volta a valer como nova |
+| Sem o cabeçalho, comportamento normal | O controller só passa pelo fluxo de idempotência quando o cabeçalho é enviado |
+
+Cabeçalho vazio ou com mais de 100 caracteres retorna `400`. Se a inscrição falhar (ex.: `422` por
+limite de times), a chave **não** é guardada, e o cliente pode reenviar depois de corrigir o problema.
+
+### Implementação
+
+- **Migration `V5__idempotenciaInscricao.sql`:** tabela `idempotencia_inscricao` (entidade de apoio
+  `IdempotenciaInscricao`), sem FKs de propósito, por ser um registro técnico que expira e não pode
+  impedir a exclusão de times ou inscrições.
+- **`IdempotenciaInscricaoService`:** remove as chaves vencidas, procura a chave do time, compara o hash
+  e, se for uma chave nova, chama o `InscricaoService` e grava a resposta, tudo na mesma transação.
+- **`InscricaoController`:** `POST /campeonatos/{id}/inscricoes` recebe o cabeçalho opcional
+  `Idempotency-Key`.
+
+### Exemplo
+
+```bash
+# 1ª chamada: cria a inscrição
+curl -i -X POST localhost:8080/campeonatos/1/inscricoes \
+     -H 'Content-Type: application/json' -H 'Idempotency-Key: pedido-123' -d '{"timeId":1}'
+# HTTP/1.1 201  Location: /inscricoes/1  {"id":1, ... "status":"PENDENTE"}
+
+# reenvio idêntico: mesma resposta, nenhuma inscrição nova
+# HTTP/1.1 201  Location: /inscricoes/1  Idempotent-Replayed: true  {"id":1, ...}
+
+# mesma chave para outro campeonato
+curl -i -X POST localhost:8080/campeonatos/2/inscricoes \
+     -H 'Content-Type: application/json' -H 'Idempotency-Key: pedido-123' -d '{"timeId":1}'
+# HTTP/1.1 409  {"mensagem":"A Idempotency-Key 'pedido-123' já foi usada para este time com outro conteúdo (campeonato 1). Use uma chave nova."}
+```
+
 ## Entregas
 
 | Entrega | Data | Conteúdo |
