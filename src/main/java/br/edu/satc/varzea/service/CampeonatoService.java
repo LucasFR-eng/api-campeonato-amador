@@ -9,6 +9,7 @@ import br.edu.satc.varzea.exception.ConflitoException;
 import br.edu.satc.varzea.exception.RecursoNaoEncontradoException;
 import br.edu.satc.varzea.exception.RegraNegocioException;
 import br.edu.satc.varzea.repository.CampeonatoRepository;
+import br.edu.satc.varzea.repository.PartidaRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -23,9 +24,11 @@ import static br.edu.satc.varzea.repository.CampeonatoRepository.nomeContem;
 public class CampeonatoService {
 
     private final CampeonatoRepository campeonatoRepository;
+    private final PartidaRepository partidaRepository;
 
-    public CampeonatoService(CampeonatoRepository campeonatoRepository) {
+    public CampeonatoService(CampeonatoRepository campeonatoRepository, PartidaRepository partidaRepository) {
         this.campeonatoRepository = campeonatoRepository;
+        this.partidaRepository = partidaRepository;
     }
 
     @Transactional(readOnly = true)
@@ -79,7 +82,13 @@ public class CampeonatoService {
     @Transactional
     public void excluir(Long id) {
         Campeonato campeonato = buscarEntidade(id);
-        // TODO: quando Inscrição e Partida existirem, bloquear exclusão de campeonato com inscrições ou partidas.
+        // Campeonato com partidas não é excluído, para não perder o histórico de jogos e resultados.
+        // Usa o PartidaRepository (e não o PartidaService) porque o PartidaService já depende deste service.
+        if (partidaRepository.existsByCampeonatoId(id)) {
+            throw new ConflitoException("O campeonato '" + campeonato.getNome()
+                    + "' tem partidas registradas e não pode ser excluído, para não perder o histórico.");
+        }
+        // TODO: quando a Inscrição existir, bloquear também a exclusão de campeonato com inscrições.
         campeonatoRepository.delete(campeonato);
     }
 

@@ -14,6 +14,9 @@ public interface PartidaRepository extends JpaRepository<Partida, Long>, JpaSpec
     /** Time aparece em alguma partida, como mandante ou visitante (regra 6 do README). */
     boolean existsByMandanteIdOrVisitanteId(Long mandanteId, Long visitanteId);
 
+    /** Campeonato tem alguma partida registrada (usado para bloquear a exclusão do campeonato). */
+    boolean existsByCampeonatoId(Long campeonatoId);
+
     /** Carrega campeonato e times junto na listagem, para não fazer uma consulta por partida. */
     @Override
     @EntityGraph(attributePaths = {"campeonato", "mandante", "visitante"})
